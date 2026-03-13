@@ -4,6 +4,64 @@ import './App.css';
 export default function App() {
   const [level, setLevel] = useState(0);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const audioRef = useRef(null);
+
+  // Инициализация аудио (один раз)
+  useEffect(() => {
+    // ВАЖНО: положи свой файл в папку public с таким именем
+    audioRef.current = new Audio('/background-music.mp3');
+    audioRef.current.loop = true;
+    audioRef.current.volume = 0; // Изначально громкость 0
+  }, []);
+
+  // Управление громкостью в зависимости от уровня
+  useEffect(() => {
+    if (!audioRef.current) return;
+    const audio = audioRef.current;
+
+    const fadeVolume = (targetVolume, duration = 2000) => {
+      const steps = 20;
+      const stepTime = duration / steps;
+      const volumeStep = (targetVolume - audio.volume) / steps;
+
+      let currentStep = 0;
+      const fadeInterval = setInterval(() => {
+        currentStep++;
+        let newVolume = audio.volume + volumeStep;
+        
+        // Защита от выхода за пределы [0, 1]
+        if (newVolume > 1) newVolume = 1;
+        if (newVolume < 0) newVolume = 0;
+        
+        audio.volume = newVolume;
+
+        if (currentStep >= steps) {
+          clearInterval(fadeInterval);
+          audio.volume = targetVolume; // Точно устанавливаем финальное значение
+        }
+      }, stepTime);
+    };
+
+    if (level === 1) {
+      // Пользователь нажал "Принять" - начинаем тихо играть
+      audio.play().catch(e => console.log("Audio play blocked:", e));
+      fadeVolume(0.2, 3000); // Плавно до 20% за 3 секунды
+    } else if (level === 2) {
+      // Фонарик зажегся, играем чуть громче
+      fadeVolume(0.4, 2000); // 40% громкости
+    } else if (level === 5) {
+      // ФИНАЛ - Кульминация!
+      fadeVolume(1.0, 4000); // 100% громкости, нарастает за 4 секунды
+    } else if (level === 0 && audio.volume > 0) {
+      // Если нажали "Начать сначала"
+      fadeVolume(0, 2000);
+      setTimeout(() => {
+        audio.pause();
+        audio.currentTime = 0;
+      }, 2000);
+    }
+  }, [level]);
+
 
   // Плавный переход без вспышки (затемнение)
   const handleTransition = (nextLvl) => {
